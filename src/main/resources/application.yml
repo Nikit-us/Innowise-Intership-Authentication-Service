@@ -1,3 +1,23 @@
+server:
+  port: ${APPLICATION_PORT}
 spring:
   application:
     name: Innowise-Intership-Authentication-Service
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  liquibase:
+    change-log: classpath:/db/changelog/db.changelog-master.yaml
+    enabled: true
+
+logging:
+  level:
+    liquibase: INFO
+    org:
+      springframework:
+        boot:
+          autoconfigure:
+            liquibase: DEBUG
