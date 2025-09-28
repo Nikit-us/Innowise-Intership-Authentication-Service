@@ -3,3 +3,5 @@ databaseChangeLog:
       file: db/changelog/changes/create-user-credentials-table.yaml
   - include:
       file: db/changelog/changes/create-refresh-tokens-table.yaml
+  - include:
+      file: db/changelog/changes/create-trigger-update-user-credentials.yaml
