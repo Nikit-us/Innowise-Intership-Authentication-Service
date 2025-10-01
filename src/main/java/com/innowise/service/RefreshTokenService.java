@@ -1,11 +1,11 @@
 package com.innowise.service;
 
 import com.innowise.model.RefreshToken;
-import com.innowise.model.UserCredentialDetail;
+import com.innowise.model.UserCredential;
 
 public interface RefreshTokenService {
-    String createRefreshToken(Long userId, UserCredentialDetail userDetails);
-    void revokeAllRefreshTokens(Long userId);
+    void save(String token, UserCredential userCredential);
+    RefreshToken findRefreshTokeByToken(String token);
     void revokeToken(String token);
-    boolean isTokenRevoked(String token);
+    boolean isTokenRevoked(Long userId, String token);
 }
