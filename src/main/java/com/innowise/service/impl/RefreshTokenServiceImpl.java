@@ -1,8 +1,8 @@
 package com.innowise.service.impl;
 
-import com.innowise.exception.TokenHashingException;
+import com.innowise.exception.InvalidTokenException;
 import com.innowise.model.RefreshToken;
-import com.innowise.model.UserCredentialDetail;
+import com.innowise.model.UserCredential;
 import com.innowise.repository.RefreshTokenRepository;
 import com.innowise.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
@@ -11,11 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.HexFormat;
 
 @Service
 @RequiredArgsConstructor
@@ -27,48 +23,34 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     private Long expiryTime;
 
     private final RefreshTokenRepository refreshTokenRepository;
-    private final JwtService jwtService;
+
 
     @Override
-    public String createRefreshToken(Long userId, UserCredentialDetail userDetails) {
-        revokeAllRefreshTokens(userId);
+    public void save(String token, UserCredential userCredential) {
+        refreshTokenRepository.revokeAllByUserId(userCredential.getId());
+        RefreshToken refreshToken = new RefreshToken();
+        refreshToken.setTokenHash(token);
+        refreshToken.setExpiresTime(LocalDateTime.now().plusSeconds(expiryTime));
+        refreshToken.setUserId(userCredential.getId());
 
-        String refreshToken = jwtService.generateRefreshToken(userDetails);
-
-        RefreshToken tokenEntity = new RefreshToken();
-        tokenEntity.setUserId(userId);
-        tokenEntity.setTokenHash(hashToken(refreshToken));
-        tokenEntity.setExpiresTime(LocalDateTime.now().plus(Duration.ofMillis(expiryTime)));
-
-        refreshTokenRepository.save(tokenEntity);
-        return refreshToken;
+        refreshTokenRepository.save(refreshToken);
     }
 
     @Override
-    public void revokeAllRefreshTokens(Long userId) {
-        refreshTokenRepository.revokeAllByUserId(userId);
+    public RefreshToken findRefreshTokeByToken(String token) {
+        return refreshTokenRepository.findByTokenHash(token)
+                .orElseThrow(() -> new InvalidTokenException("Invalid refresh token"));
     }
 
     @Override
     public void revokeToken(String token) {
-        String tokenHash = hashToken(token);
-        refreshTokenRepository.revokeByTokenHash(tokenHash);
+        refreshTokenRepository.revokeByTokenHash(token);
     }
 
     @Override
-    public boolean isTokenRevoked(String token) {
-        String tokenHash = hashToken(token);
-        return refreshTokenRepository.findByTokenHash(tokenHash)
+    public boolean isTokenRevoked(Long userId, String token) {
+        return refreshTokenRepository.findByTokenHash(token)
                 .map(RefreshToken::isRevoked)
                 .orElse(true);
-    }
-    private String hashToken(String token) {
-        try {
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256")
-                            .digest(token.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
-            throw new TokenHashingException("Failed to hash token", e);
-        }
     }
 }
