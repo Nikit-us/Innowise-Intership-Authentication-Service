@@ -1,6 +1,6 @@
 package com.innowise.service.impl;
 
-import com.innowise.model.UserCredentialDetail;
+import com.innowise.model.UserCredential;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -16,8 +16,6 @@ import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class JwtServiceTest {
@@ -28,7 +26,7 @@ class JwtServiceTest {
     private final String secretKey = "DA2uRbFxnRZ8BzoakTng8Yc2MLTNnB7GiYw8j8ReIls=";
     private final long accessTokenExpirationTime = 1000 * 60 * 15;
     private final long refreshTokenExpirationTime = 1000 * 60 * 60 * 24 * 7;
-    private UserCredentialDetail userDetails;
+    private UserCredential userCredential;
 
     @BeforeEach
     void setUp() {
@@ -36,14 +34,14 @@ class JwtServiceTest {
         ReflectionTestUtils.setField(jwtService, "accessTokenExpirationTime", accessTokenExpirationTime);
         ReflectionTestUtils.setField(jwtService, "refreshTokenExpirationTime", refreshTokenExpirationTime);
 
-        userDetails = mock(UserCredentialDetail.class);
+        userCredential = new UserCredential();
+        userCredential.setLogin("testuser");
+        userCredential.setUserId(1L);
     }
 
     @Test
     void generateAccessToken_shouldCreateValidToken() {
-        when(userDetails.getUsername()).thenReturn("testuser");
-
-        String token = jwtService.generateAccessToken(userDetails);
+        String token = jwtService.generateAccessToken(userCredential);
 
         assertThat(token).isNotNull().isNotBlank();
         String extractedLogin = jwtService.extractLogin(token);
@@ -57,8 +55,7 @@ class JwtServiceTest {
 
     @Test
     void generateRefreshToken_shouldCreateValidToken() {
-        when(userDetails.getUsername()).thenReturn("testuser");
-        String token = jwtService.generateRefreshToken(userDetails);
+        String token = jwtService.generateRefreshToken(userCredential);
 
         assertThat(token).isNotNull().isNotBlank();
         String extractedLogin = jwtService.extractLogin(token);
@@ -66,16 +63,24 @@ class JwtServiceTest {
 
         assertAll(
                 () -> assertThat(extractedLogin).isEqualTo("testuser"),
-                ()-> assertThat(tokenType).isEqualTo("refresh_token")
+                () -> assertThat(tokenType).isEqualTo("refresh_token")
         );
     }
 
     @Test
     void isValidAccessToken_whenTokenIsValid_shouldReturnTrue() {
-        when(userDetails.getUsername()).thenReturn("testuser");
-        String token = jwtService.generateAccessToken(userDetails);
+        String token = jwtService.generateAccessToken(userCredential);
 
-        boolean isValid = jwtService.isValidAccessToken(token, userDetails);
+        boolean isValid = jwtService.isValidAccessToken(token, userCredential);
+
+        assertThat(isValid).isTrue();
+    }
+
+    @Test
+    void isValidRefreshToken_whenTokenIsValid_shouldReturnTrue() {
+        String token = jwtService.generateRefreshToken(userCredential);
+
+        boolean isValid = jwtService.isValidRefreshToken(token, userCredential);
 
         assertThat(isValid).isTrue();
     }
@@ -91,16 +96,16 @@ class JwtServiceTest {
                 .signWith(key, Jwts.SIG.HS256)
                 .compact();
 
-        boolean isValid = jwtService.isValidAccessToken(expiredToken, userDetails);
+        boolean isValid = jwtService.isValidAccessToken(expiredToken, userCredential);
 
         assertThat(isValid).isFalse();
     }
 
     @Test
     void isValidToken_whenUsernameDoesNotMatch_shouldReturnFalse() {
-        String token = jwtService.generateAccessToken(userDetails);
-        UserCredentialDetail anotherUser = mock(UserCredentialDetail.class);
-        when(anotherUser.getUsername()).thenReturn("anotherUser");
+        String token = jwtService.generateAccessToken(userCredential);
+        UserCredential anotherUser = new UserCredential();
+        anotherUser.setLogin("anotherUser");
 
         boolean isValid = jwtService.isValidAccessToken(token, anotherUser);
 
@@ -109,10 +114,30 @@ class JwtServiceTest {
 
     @Test
     void isValidToken_whenTokenTypeIsIncorrect_shouldReturnFalse() {
-        String refreshToken = jwtService.generateRefreshToken(userDetails);
+        String refreshToken = jwtService.generateRefreshToken(userCredential);
 
-        boolean isValid = jwtService.isValidAccessToken(refreshToken, userDetails);
+        boolean isValid = jwtService.isValidAccessToken(refreshToken, userCredential);
 
         assertThat(isValid).isFalse();
+    }
+
+    @Test
+    void extractLogin_shouldReturnCorrectUsername() {
+        String token = jwtService.generateAccessToken(userCredential);
+
+        String extractedLogin = jwtService.extractLogin(token);
+
+        assertThat(extractedLogin).isEqualTo("testuser");
+    }
+
+    @Test
+    void getTokenType_shouldReturnCorrectType() {
+        String accessToken = jwtService.generateAccessToken(userCredential);
+        String refreshToken = jwtService.generateRefreshToken(userCredential);
+
+        assertAll(
+                () -> assertThat(jwtService.getTokenType(accessToken)).isEqualTo("access_token"),
+                () -> assertThat(jwtService.getTokenType(refreshToken)).isEqualTo("refresh_token")
+        );
     }
 }
