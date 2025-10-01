@@ -1,0 +1,7 @@
+server:
+  port: 8080
+security:
+  jwt:
+    secret: DA2uRbFxnRZ8BzoakTng8Yc2MLTNnB7GiYw8j8ReIls=
+    access_token_expiration: 36000000
+    refresh_token_expiration: 252000000
