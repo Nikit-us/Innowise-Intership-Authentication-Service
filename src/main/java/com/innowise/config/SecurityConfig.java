@@ -30,11 +30,11 @@ public class SecurityConfig {
     private final CustomLogoutHandler customLogoutHandler;
     private final JwtFilter jwtFilter;
 
-    private static final String[] PUBLIC_ENDPOINTS = {
+    private static final String[] PUBLIC_POST_ENDPOINTS = {
             "/api/v1/auth/login",
             "/api/v1/auth/register",
             "/api/v1/auth/refresh",
-            "/api/v1/auth/validate"
+            "/api/v1/auth/validate",
     };
 
     @Bean
@@ -52,7 +52,8 @@ public class SecurityConfig {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.GET,"/actuator/health").permitAll()
                         .anyRequest().authenticated()
                 )
                 .userDetailsService(userDetailsService)
