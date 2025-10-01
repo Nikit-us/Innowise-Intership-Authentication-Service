@@ -1,0 +1,6 @@
+package com.innowise.exception;
+
+import lombok.experimental.StandardException;
+
+@StandardException
+public class TokenHashingException extends RuntimeException {}

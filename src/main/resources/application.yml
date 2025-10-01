@@ -13,11 +13,8 @@ spring:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
     enabled: true
 
-logging:
-  level:
-    liquibase: INFO
-    org:
-      springframework:
-        boot:
-          autoconfigure:
-            liquibase: DEBUG
+security:
+  jwt:
+    secret: ${SECRET_KEY}
+    access_token_expiration: ${ACCESS_EXP}
+    refresh_token_expiration: ${REFRESH_EXP}

@@ -20,7 +20,7 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: refresh_tokens_user_credentials_fk
                     referencedTableName: user_credentials
-                    referencedColumnNames: user_id
+                    referencedColumnNames: id
                     deleteCascade: true
               - column:
                   name: token_hash
