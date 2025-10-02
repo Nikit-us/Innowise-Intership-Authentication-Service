@@ -105,7 +105,6 @@ class RefreshTokenServiceImplTest {
         when(refreshTokenRepository.findByTokenHash(rawToken)).thenReturn(Optional.of(tokenEntity));
 
         boolean isRevoked = refreshTokenService.isTokenRevoked(1L, rawToken);
-
         assertThat(isRevoked).isTrue();
     }
 
@@ -116,16 +115,13 @@ class RefreshTokenServiceImplTest {
         when(refreshTokenRepository.findByTokenHash(rawToken)).thenReturn(Optional.of(tokenEntity));
 
         boolean isRevoked = refreshTokenService.isTokenRevoked(1L, rawToken);
-
         assertThat(isRevoked).isFalse();
     }
 
     @Test
     void isTokenRevoked_whenTokenNotFoundInDb_shouldReturnTrue() {
         when(refreshTokenRepository.findByTokenHash(rawToken)).thenReturn(Optional.empty());
-
         boolean isRevoked = refreshTokenService.isTokenRevoked(1L, rawToken);
-
         assertThat(isRevoked).isTrue();
     }
 }

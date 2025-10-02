@@ -45,6 +45,9 @@ class AuthenticationServiceImplTest {
     @InjectMocks
     private AuthenticationServiceImpl authenticationService;
 
+    private static final String ACCESS_TOKEN_TYPE = "access_token";
+    private static final String REFRESH_TOKEN_TYPE = "refresh_token";
+
     private UserRegistrationDto userRegistrationDto;
     private UserCredential userCredential;
 
@@ -184,10 +187,12 @@ class AuthenticationServiceImplTest {
     @Test
     void validateToken_whenValidAccessToken_shouldReturnValidResponse() {
         String accessToken = "valid-access-token";
+        Long userId = userCredential.getUserId();
         ValidateTokenRequestDto request = new ValidateTokenRequestDto(accessToken);
 
+        when(jwtService.extractUserId(accessToken)).thenReturn(userId);
         when(jwtService.extractLogin(accessToken)).thenReturn("testuser");
-        when(jwtService.getTokenType(accessToken)).thenReturn("access_token");
+        when(jwtService.extractTokenType(accessToken)).thenReturn(ACCESS_TOKEN_TYPE);
         when(userCredentialService.findUserCredentialByLogin("testuser")).thenReturn(userCredential);
         when(jwtService.isValidAccessToken(accessToken, userCredential)).thenReturn(true);
 
@@ -195,53 +200,108 @@ class AuthenticationServiceImplTest {
 
         assertAll(
                 () -> assertThat(response.valid()).isTrue(),
-                () -> assertThat(response.login()).isEqualTo(accessToken)
+                () -> assertThat(response.userId()).isEqualTo(userId)
+        );
+        verify(refreshTokenService, never()).isTokenRevoked(any(), any());
+    }
+
+    @Test
+    void validateToken_whenInvalidAccessToken_shouldReturnInvalidResponse() {
+        String invalidAccessToken = "invalid-access-token";
+        Long userId = userCredential.getUserId();
+        ValidateTokenRequestDto request = new ValidateTokenRequestDto(invalidAccessToken);
+
+        when(jwtService.extractUserId(invalidAccessToken)).thenReturn(userId);
+        when(jwtService.extractLogin(invalidAccessToken)).thenReturn("testuser");
+        when(jwtService.extractTokenType(invalidAccessToken)).thenReturn(ACCESS_TOKEN_TYPE);
+        when(userCredentialService.findUserCredentialByLogin("testuser")).thenReturn(userCredential);
+        when(jwtService.isValidAccessToken(invalidAccessToken, userCredential)).thenReturn(false);
+
+        ValidateTokenResponseDto response = authenticationService.validateToken(request);
+
+        assertAll(
+                () -> assertThat(response.valid()).isFalse(),
+                () -> assertThat(response.userId()).isEqualTo(userId)
         );
     }
 
     @Test
     void validateToken_whenValidAndNotRevokedRefreshToken_shouldReturnValidResponse() {
         String refreshToken = "valid-refresh-token";
+        Long userId = userCredential.getUserId();
         ValidateTokenRequestDto request = new ValidateTokenRequestDto(refreshToken);
 
+        when(jwtService.extractUserId(refreshToken)).thenReturn(userId);
         when(jwtService.extractLogin(refreshToken)).thenReturn("testuser");
-        when(jwtService.getTokenType(refreshToken)).thenReturn("refresh_token");
+        when(jwtService.extractTokenType(refreshToken)).thenReturn(REFRESH_TOKEN_TYPE);
         when(userCredentialService.findUserCredentialByLogin("testuser")).thenReturn(userCredential);
         when(jwtService.isValidRefreshToken(refreshToken, userCredential)).thenReturn(true);
-        when(refreshTokenService.isTokenRevoked(userCredential.getId(), refreshToken)).thenReturn(false);
+        when(refreshTokenService.isTokenRevoked(userId, refreshToken)).thenReturn(false);
 
         ValidateTokenResponseDto response = authenticationService.validateToken(request);
 
-        assertThat(response.valid()).isTrue();
+        assertAll(
+                () -> assertThat(response.valid()).isTrue(),
+                () -> assertThat(response.userId()).isEqualTo(userId)
+        );
     }
 
     @Test
     void validateToken_whenTokenIsRevoked_shouldReturnInvalidResponse() {
-        String revokedToken = "revoked-refresh-token";
-        ValidateTokenRequestDto request = new ValidateTokenRequestDto(revokedToken);
+        String revokedRefreshToken = "revoked-refresh-token";
+        Long userId = userCredential.getUserId();
+        ValidateTokenRequestDto request = new ValidateTokenRequestDto(revokedRefreshToken);
 
-        when(jwtService.extractLogin(revokedToken)).thenReturn("testuser");
-        when(jwtService.getTokenType(revokedToken)).thenReturn("refresh_token");
+        when(jwtService.extractUserId(revokedRefreshToken)).thenReturn(userId);
+        when(jwtService.extractLogin(revokedRefreshToken)).thenReturn("testuser");
+        when(jwtService.extractTokenType(revokedRefreshToken)).thenReturn(REFRESH_TOKEN_TYPE);
         when(userCredentialService.findUserCredentialByLogin("testuser")).thenReturn(userCredential);
-        when(jwtService.isValidRefreshToken(revokedToken, userCredential)).thenReturn(true);
-        when(refreshTokenService.isTokenRevoked(userCredential.getId(), revokedToken)).thenReturn(true);
+        when(jwtService.isValidRefreshToken(revokedRefreshToken, userCredential)).thenReturn(true);
+        when(refreshTokenService.isTokenRevoked(userId, revokedRefreshToken)).thenReturn(true);
 
         ValidateTokenResponseDto response = authenticationService.validateToken(request);
 
-        assertThat(response.valid()).isFalse();
+        assertAll(
+                () -> assertThat(response.valid()).isFalse(),
+                () -> assertThat(response.userId()).isEqualTo(userId)
+        );
+    }
+
+    @Test
+    void validateToken_whenInvalidRefreshToken_shouldReturnInvalidResponse() {
+        String invalidRefreshToken = "invalid-refresh-token";
+        Long userId = userCredential.getUserId();
+        ValidateTokenRequestDto request = new ValidateTokenRequestDto(invalidRefreshToken);
+
+        when(jwtService.extractUserId(invalidRefreshToken)).thenReturn(userId);
+        when(jwtService.extractLogin(invalidRefreshToken)).thenReturn("testuser");
+        when(jwtService.extractTokenType(invalidRefreshToken)).thenReturn(REFRESH_TOKEN_TYPE);
+        when(userCredentialService.findUserCredentialByLogin("testuser")).thenReturn(userCredential);
+        when(jwtService.isValidRefreshToken(invalidRefreshToken, userCredential)).thenReturn(false);
+
+        ValidateTokenResponseDto response = authenticationService.validateToken(request);
+
+        assertAll(
+                () -> assertThat(response.valid()).isFalse(),
+                () -> assertThat(response.userId()).isEqualTo(userId)
+        );
+        verify(refreshTokenService, never()).isTokenRevoked(any(), any());
     }
 
     @Test
     void validateToken_whenUnknownTokenType_shouldThrowException() {
         String unknownToken = "unknown-type-token";
+        Long userId = userCredential.getUserId();
+        String unknownType = "unknown_type";
         ValidateTokenRequestDto request = new ValidateTokenRequestDto(unknownToken);
 
+        when(jwtService.extractUserId(unknownToken)).thenReturn(userId);
         when(jwtService.extractLogin(unknownToken)).thenReturn("testuser");
-        when(jwtService.getTokenType(unknownToken)).thenReturn("unknown_type");
+        when(jwtService.extractTokenType(unknownToken)).thenReturn(unknownType);
         when(userCredentialService.findUserCredentialByLogin("testuser")).thenReturn(userCredential);
 
         assertThatThrownBy(() -> authenticationService.validateToken(request))
                 .isInstanceOf(InvalidTokenException.class)
-                .hasMessage("Unknown token type: unknown_type");
+                .hasMessage("Unknown token type: " + unknownType);
     }
 }
