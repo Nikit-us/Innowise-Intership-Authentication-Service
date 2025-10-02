@@ -20,6 +20,7 @@ import java.util.function.Function;
 @Slf4j
 public class JwtService {
     private static final String TOKEN_TYPE_CLAIM = "type";
+    private static final String USER_ID_CLAIM = "userId";
     private static final String ACCESS_TOKEN_TYPE = "access_token";
     private static final String REFRESH_TOKEN_TYPE = "refresh_token";
 
@@ -46,7 +47,9 @@ public class JwtService {
     }
 
     private String generateToken(String tokenType, UserCredential user, long expiryTime) {
-        Map<String, Object> claims = Map.of(TOKEN_TYPE_CLAIM, tokenType);
+        Map<String, Object> claims = Map.of(
+                TOKEN_TYPE_CLAIM, tokenType,
+                USER_ID_CLAIM, user.getUserId());
 
         return Jwts.builder()
                 .claims(claims)
@@ -61,8 +64,12 @@ public class JwtService {
         return extractClaim(token, Claims::getSubject);
     }
 
-    public String getTokenType(String token) {
+    public String extractTokenType(String token) {
         return extractClaim(token, claims -> claims.get(TOKEN_TYPE_CLAIM, String.class));
+    }
+
+    public Long extractUserId(String token) {
+        return extractClaim(token, claims -> claims.get(USER_ID_CLAIM, Long.class));
     }
 
     public boolean isValidAccessToken(String token, UserCredential user) {
@@ -76,7 +83,7 @@ public class JwtService {
     public boolean isValidToken(String token, UserCredential user, String expectedType) {
         try {
             String userLogin = extractLogin(token);
-            String tokenType = getTokenType(token);
+            String tokenType = extractTokenType(token);
 
             return user.getLogin().equals(userLogin)
                     && expectedType.equals(tokenType)

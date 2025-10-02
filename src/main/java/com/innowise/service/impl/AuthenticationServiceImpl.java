@@ -74,8 +74,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Override
     public ValidateTokenResponseDto validateToken(ValidateTokenRequestDto request) {
         String token = request.token();
+        Long userId = jwtService.extractUserId(token);
         String login = jwtService.extractLogin(token);
-        String tokenType = jwtService.getTokenType(token);
+        String tokenType = jwtService.extractTokenType(token);
 
         UserCredential user = userCredentialService.findUserCredentialByLogin(login);
 
@@ -92,6 +93,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new InvalidTokenException("Unknown token type: " + tokenType);
         }
 
-        return new ValidateTokenResponseDto(isValid, token);
+        return new ValidateTokenResponseDto(isValid, userId);
     }
 }
