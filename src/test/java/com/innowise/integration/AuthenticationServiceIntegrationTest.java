@@ -138,8 +138,8 @@ class AuthenticationServiceIntegrationTest extends AbstractIntegrationTest {
                 () -> assertThat(response.accessToken()).isNotNull(),
                 () -> assertThat(response.refreshToken()).isNotNull(),
                 () -> assertThat(jwtService.extractLogin(response.accessToken())).isEqualTo("loginuser"),
-                () -> assertThat(jwtService.getTokenType(response.accessToken())).isEqualTo("access_token"),
-                () -> assertThat(jwtService.getTokenType(response.refreshToken())).isEqualTo("refresh_token")
+                () -> assertThat(jwtService.extractTokenType(response.accessToken())).isEqualTo("access_token"),
+                () -> assertThat(jwtService.extractTokenType(response.refreshToken())).isEqualTo("refresh_token")
         );
     }
 
@@ -170,9 +170,11 @@ class AuthenticationServiceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void refreshToken_shouldReturnNewAccessToken() throws Exception {
-        createTestUser(6L, "refreshuser", "password123");
+        Long userId = 6L;
+        String login = "refreshuser";
+        createTestUser(userId, login, "password123");
 
-        LoginRequestDto loginDto = new LoginRequestDto("refreshuser", "password123");
+        LoginRequestDto loginDto = new LoginRequestDto(login, "password123");
 
         MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -203,10 +205,10 @@ class AuthenticationServiceIntegrationTest extends AbstractIntegrationTest {
         assertAll(
                 () -> assertThat(refreshResponse.accessToken()).isNotBlank(),
                 () -> assertThat(refreshResponse.refreshToken()).isEqualTo(loginResponse.refreshToken()),
-                () -> assertThat(jwtService.extractLogin(refreshResponse.accessToken())).isEqualTo("refreshuser"),
-                () -> assertThat(jwtService.getTokenType(refreshResponse.accessToken())).isEqualTo("access_token"),
+                () -> assertThat(jwtService.extractLogin(refreshResponse.accessToken())).isEqualTo(login),
+                () -> assertThat(jwtService.extractTokenType(refreshResponse.accessToken())).isEqualTo("access_token"),
                 () -> assertThat(jwtService.isValidAccessToken(refreshResponse.accessToken(),
-                        userCredentialRepository.findByLogin("refreshuser").orElseThrow())).isTrue()
+                        userCredentialRepository.findByLogin(login).orElseThrow())).isTrue()
         );
     }
 
@@ -222,10 +224,12 @@ class AuthenticationServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void validateToken_shouldReturnTrue_forValidAccessToken() throws Exception {
-        createTestUser(7L, "validateuser", "password123");
+    void validateToken_shouldReturnTrueAndUserId_forValidAccessToken() throws Exception {
+        Long userId = 7L;
+        String login = "validateuser";
+        createTestUser(userId, login, "password123");
 
-        LoginRequestDto loginDto = new LoginRequestDto("validateuser", "password123");
+        LoginRequestDto loginDto = new LoginRequestDto(login, "password123");
 
         MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -245,15 +249,43 @@ class AuthenticationServiceIntegrationTest extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(validateRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
-                .andExpect(jsonPath("$.login").value(loginResponse.accessToken()));
+                .andExpect(jsonPath("$.userId").value(userId)); // Проверяем userId
     }
 
     @Test
-    void validateToken_shouldReturnTrue_forValidRefreshToken() throws Exception {
-        createTestUser(8L, "validaterefresh", "password123");
+    void validateToken_shouldReturnTrueAndUserId_forValidRefreshToken() throws Exception {
+        Long userId = 8L;
+        String login = "validaterefresh";
+        createTestUser(userId, login, "password123");
 
-        LoginRequestDto loginDto = new LoginRequestDto("validaterefresh", "password123");
+        LoginRequestDto loginDto = new LoginRequestDto(login, "password123");
 
+        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginDto)))
+                .andExpect(status().isOk())
+                .andReturn();
+        LoginResponseDto loginResponse = objectMapper.readValue(
+                loginResult.getResponse().getContentAsString(),
+                LoginResponseDto.class
+        );
+
+        ValidateTokenRequestDto validateRequest = new ValidateTokenRequestDto(loginResponse.refreshToken());
+        mockMvc.perform(post("/api/v1/auth/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validateRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.userId").value(userId)); // Проверяем userId
+    }
+
+    @Test
+    void validateToken_shouldReturnFalseAndUserId_forRevokedRefreshToken() throws Exception {
+        Long userId = 9L;
+        String login = "revokeduser";
+        createTestUser(userId, login, "password123");
+
+        LoginRequestDto loginDto = new LoginRequestDto(login, "password123");
         MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginDto)))
@@ -264,18 +296,20 @@ class AuthenticationServiceIntegrationTest extends AbstractIntegrationTest {
                 loginResult.getResponse().getContentAsString(),
                 LoginResponseDto.class
         );
+        refreshTokenRepository.revokeByTokenHash(loginResponse.refreshToken());
 
         ValidateTokenRequestDto validateRequest = new ValidateTokenRequestDto(loginResponse.refreshToken());
-
         mockMvc.perform(post("/api/v1/auth/validate")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validateRequest)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.valid").value(true));
+                .andExpect(jsonPath("$.valid").value(false))
+                .andExpect(jsonPath("$.userId").value(userId)); // Проверяем userId
     }
 
+
     @Test
-    void validateToken_shouldReturnFalse_forInvalidToken() throws Exception {
+    void validateToken_shouldReturnUnauthorized_forInvalidToken() throws Exception {
         ValidateTokenRequestDto validateRequest = new ValidateTokenRequestDto("invalid-token");
 
         mockMvc.perform(post("/api/v1/auth/validate")
