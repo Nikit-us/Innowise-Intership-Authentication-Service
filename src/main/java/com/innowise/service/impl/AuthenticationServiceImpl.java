@@ -93,6 +93,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
             throw new InvalidTokenException("Unknown token type: " + tokenType);
         }
 
-        return new ValidateTokenResponseDto(isValid, userId);
+        return new ValidateTokenResponseDto(isValid, userId, tokenType);
     }
 }
