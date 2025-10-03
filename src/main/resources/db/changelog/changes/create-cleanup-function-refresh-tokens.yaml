@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: create_cleanup_refresh_tokens_function
+      author: Nikita
+      changes:
+        - sql:
+            sql: >
+              CREATE OR REPLACE FUNCTION CleanupRefreshTokens()
+              RETURNS void AS $$
+              BEGIN
+                  DELETE FROM refresh_tokens WHERE expires_at < NOW();
+                  DELETE FROM refresh_tokens WHERE is_revoked = true AND created_at < (NOW() - INTERVAL '7 days');
+              END;
+              $$ LANGUAGE plpgsql
+            stripComments: false
+            splitStatements: false
