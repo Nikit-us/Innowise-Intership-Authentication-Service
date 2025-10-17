@@ -1,7 +1,8 @@
 package com.innowise.service.impl;
 
 import com.innowise.dto.request.LoginRequestDto;
-import com.innowise.dto.request.UserRegistrationDto;
+import com.innowise.dto.request.UserCreateDto;
+import com.innowise.dto.request.UserCredentialDto;
 import com.innowise.exception.InvalidCredentialsException;
 import com.innowise.exception.UserAlreadyExistsException;
 import com.innowise.exception.UserNotFoundException;
@@ -18,7 +19,7 @@ public class UserCredentialServiceImpl implements UserCredentialService {
     private final UserCredentialRepository userCredentialRepository;
 
     @Override
-    public void saveUserCredential(UserRegistrationDto dto) {
+    public void saveUserCredential(UserCredentialDto dto) {
         if (userCredentialRepository.findByLogin(dto.login()).isPresent()) {
             throw new UserAlreadyExistsException("User with login '" + dto.login() + "' already exists");
         }

@@ -17,4 +17,6 @@ public interface RefreshTokenRepository {
     int deleteByUserId(Long userId);
 
     boolean existsByTokenHash(String tokenHash);
+
+    void deleteAll();
 }

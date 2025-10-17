@@ -2,20 +2,27 @@ package com.innowise.service.impl;
 
 import com.innowise.dto.request.LoginRequestDto;
 import com.innowise.dto.request.RefreshTokenRequestDto;
-import com.innowise.dto.request.UserRegistrationDto;
+import com.innowise.dto.request.RegistrationDto;
+import com.innowise.dto.request.UserCreateDto;
+import com.innowise.dto.request.UserCredentialDto;
 import com.innowise.dto.request.ValidateTokenRequestDto;
 import com.innowise.dto.response.LoginResponseDto;
 import com.innowise.dto.response.RefreshTokenResponseDto;
+import com.innowise.dto.response.UserResponseDto;
 import com.innowise.dto.response.ValidateTokenResponseDto;
 import com.innowise.exception.InvalidCredentialsException;
 import com.innowise.exception.InvalidTokenException;
+import com.innowise.exception.RegistrationFailedException;
 import com.innowise.exception.TokenExpiredException;
 import com.innowise.exception.TokenRevokedException;
 import com.innowise.exception.UserAlreadyExistsException;
+import com.innowise.feing.UserServiceClient;
+import com.innowise.mapper.RegistrationMapper;
 import com.innowise.model.RefreshToken;
 import com.innowise.model.UserCredential;
 import com.innowise.service.RefreshTokenService;
 import com.innowise.service.UserCredentialService;
+import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,14 +30,21 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AuthenticationServiceImplTest {
@@ -41,6 +55,10 @@ class AuthenticationServiceImplTest {
     private RefreshTokenService refreshTokenService;
     @Mock
     private UserCredentialService userCredentialService;
+    @Mock
+    private RegistrationMapper registrationMapper;
+    @Mock
+    private UserServiceClient userServiceClient;
 
     @InjectMocks
     private AuthenticationServiceImpl authenticationService;
@@ -48,12 +66,39 @@ class AuthenticationServiceImplTest {
     private static final String ACCESS_TOKEN_TYPE = "access_token";
     private static final String REFRESH_TOKEN_TYPE = "refresh_token";
 
-    private UserRegistrationDto userRegistrationDto;
+    private RegistrationDto registrationDto;
+    private UserCreateDto userCreateDto;
+    private UserResponseDto userResponseDto;
+    private UserCredentialDto userCredentialDto;
     private UserCredential userCredential;
 
     @BeforeEach
     void setUp() {
-        userRegistrationDto = new UserRegistrationDto(1L, "testuser", "password123");
+        registrationDto = new RegistrationDto(
+                "Test",
+                "User",
+                LocalDate.of(1990, 1, 1),
+                "test@example.com",
+                "testuser",
+                "password123"
+        );
+
+        userCreateDto = new UserCreateDto(
+                "Test",
+                "User",
+                LocalDate.of(1990, 1, 1),
+                "test@example.com"
+        );
+
+        userResponseDto = new UserResponseDto(
+                1L,
+                "Test",
+                "User",
+                LocalDate.of(1990, 1, 1),
+                "test@example.com"
+        );
+
+        userCredentialDto = new UserCredentialDto(1L, "testuser", "password123");
 
         userCredential = new UserCredential();
         userCredential.setId(1L);
@@ -65,23 +110,51 @@ class AuthenticationServiceImplTest {
 
     @Test
     void register_whenNewUser_shouldSaveUserSuccessfully() {
-        doNothing().when(userCredentialService).saveUserCredential(userRegistrationDto);
+        when(registrationMapper.toUserCreateDto(registrationDto)).thenReturn(userCreateDto);
+        when(userServiceClient.createUser(userCreateDto)).thenReturn(userResponseDto);
+        when(registrationMapper.toUserCredentialDto(userResponseDto.id(), registrationDto)).thenReturn(userCredentialDto);
+        doNothing().when(userCredentialService).saveUserCredential(userCredentialDto);
 
-        assertDoesNotThrow(() -> authenticationService.register(userRegistrationDto));
+        UserResponseDto response = authenticationService.register(registrationDto);
 
-        verify(userCredentialService, times(1)).saveUserCredential(userRegistrationDto);
+        assertAll(
+                () -> assertThat(response).isNotNull(),
+                () -> assertThat(response.id()).isEqualTo(userResponseDto.id())
+        );
+        verify(userServiceClient, times(1)).createUser(userCreateDto);
+        verify(userCredentialService, times(1)).saveUserCredential(userCredentialDto);
+        verify(userServiceClient, never()).deleteUser(anyLong());
     }
 
     @Test
-    void register_whenUserLoginExists_shouldThrowUserAlreadyExistsException() {
-        doThrow(new UserAlreadyExistsException("User with login 'testuser' already exists"))
-                .when(userCredentialService).saveUserCredential(userRegistrationDto);
+    void register_whenUserServiceClientFails_shouldThrowRegistrationFailedException() {
+        when(registrationMapper.toUserCreateDto(registrationDto)).thenReturn(userCreateDto);
+        when(userServiceClient.createUser(userCreateDto))
+                .thenThrow(FeignException.InternalServerError.class);
 
-        assertThatThrownBy(() -> authenticationService.register(userRegistrationDto))
-                .isInstanceOf(UserAlreadyExistsException.class)
-                .hasMessageContaining("testuser");
+        assertThatThrownBy(() -> authenticationService.register(registrationDto))
+                .isInstanceOf(RegistrationFailedException.class);
 
-        verify(userCredentialService, times(1)).saveUserCredential(userRegistrationDto);
+        verify(userServiceClient, times(1)).createUser(userCreateDto);
+        verify(userCredentialService, never()).saveUserCredential(any());
+        verify(userServiceClient, never()).deleteUser(anyLong());
+    }
+
+    @Test
+    void register_whenUserCredentialSaveFails_shouldCallDeleteUserAndThrowRegistrationFailedException() {
+        when(registrationMapper.toUserCreateDto(registrationDto)).thenReturn(userCreateDto);
+        when(userServiceClient.createUser(userCreateDto)).thenReturn(userResponseDto);
+        when(registrationMapper.toUserCredentialDto(userResponseDto.id(), registrationDto)).thenReturn(userCredentialDto);
+        doThrow(new UserAlreadyExistsException("login already exists"))
+                .when(userCredentialService).saveUserCredential(userCredentialDto);
+        doNothing().when(userServiceClient).deleteUser(userResponseDto.id());
+
+        assertThatThrownBy(() -> authenticationService.register(registrationDto))
+                .isInstanceOf(RegistrationFailedException.class);
+
+        verify(userServiceClient, times(1)).createUser(userCreateDto);
+        verify(userCredentialService, times(1)).saveUserCredential(userCredentialDto);
+        verify(userServiceClient, times(1)).deleteUser(userResponseDto.id());
     }
 
     @Test
@@ -142,6 +215,7 @@ class AuthenticationServiceImplTest {
                 () -> assertThat(response.accessToken()).isEqualTo(newAccessToken),
                 () -> assertThat(response.refreshToken()).isEqualTo(refreshToken)
         );
+        verify(refreshTokenService, never()).revokeToken(anyString());
     }
 
     @Test
@@ -200,7 +274,8 @@ class AuthenticationServiceImplTest {
 
         assertAll(
                 () -> assertThat(response.valid()).isTrue(),
-                () -> assertThat(response.userId()).isEqualTo(userId)
+                () -> assertThat(response.userId()).isEqualTo(userId),
+                () -> assertThat(response.tokenType()).isEqualTo(ACCESS_TOKEN_TYPE)
         );
         verify(refreshTokenService, never()).isTokenRevoked(any(), any());
     }
@@ -221,8 +296,10 @@ class AuthenticationServiceImplTest {
 
         assertAll(
                 () -> assertThat(response.valid()).isFalse(),
-                () -> assertThat(response.userId()).isEqualTo(userId)
+                () -> assertThat(response.userId()).isEqualTo(userId),
+                () -> assertThat(response.tokenType()).isEqualTo(ACCESS_TOKEN_TYPE)
         );
+        verify(refreshTokenService, never()).isTokenRevoked(any(), any());
     }
 
     @Test
@@ -242,7 +319,8 @@ class AuthenticationServiceImplTest {
 
         assertAll(
                 () -> assertThat(response.valid()).isTrue(),
-                () -> assertThat(response.userId()).isEqualTo(userId)
+                () -> assertThat(response.userId()).isEqualTo(userId),
+                () -> assertThat(response.tokenType()).isEqualTo(REFRESH_TOKEN_TYPE)
         );
     }
 
@@ -263,7 +341,8 @@ class AuthenticationServiceImplTest {
 
         assertAll(
                 () -> assertThat(response.valid()).isFalse(),
-                () -> assertThat(response.userId()).isEqualTo(userId)
+                () -> assertThat(response.userId()).isEqualTo(userId),
+                () -> assertThat(response.tokenType()).isEqualTo(REFRESH_TOKEN_TYPE)
         );
     }
 
@@ -283,7 +362,8 @@ class AuthenticationServiceImplTest {
 
         assertAll(
                 () -> assertThat(response.valid()).isFalse(),
-                () -> assertThat(response.userId()).isEqualTo(userId)
+                () -> assertThat(response.userId()).isEqualTo(userId),
+                () -> assertThat(response.tokenType()).isEqualTo(REFRESH_TOKEN_TYPE)
         );
         verify(refreshTokenService, never()).isTokenRevoked(any(), any());
     }

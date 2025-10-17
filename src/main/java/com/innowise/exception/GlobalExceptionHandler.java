@@ -23,8 +23,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.UNAUTHORIZED.value(),
                         "INVALID_CREDENTIALS",
-                        ex.getMessage(),
-                        null
+                        ex.getMessage()
                 ));
     }
 
@@ -35,8 +34,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.UNAUTHORIZED.value(),
                         "INVALID_TOKEN",
-                        ex.getMessage(),
-                        null
+                        ex.getMessage()
                 ));
     }
 
@@ -47,8 +45,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.UNAUTHORIZED.value(),
                         "TOKEN_EXPIRED",
-                        ex.getMessage(),
-                        null
+                        ex.getMessage()
                 ));
     }
 
@@ -59,8 +56,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.UNAUTHORIZED.value(),
                         "TOKEN_REVOKED",
-                        ex.getMessage(),
-                        null
+                        ex.getMessage()
                 ));
     }
 
@@ -71,8 +67,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.INTERNAL_SERVER_ERROR.value(),
                         "TOKEN_HASHING_ERROR",
-                        "Failed to process token",
-                        null
+                        "Failed to process token"
                 ));
     }
 
@@ -83,8 +78,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.CONFLICT.value(),
                         "USER_ALREADY_EXISTS",
-                        ex.getMessage(),
-                        null
+                        ex.getMessage()
                 ));
     }
 
@@ -95,8 +89,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.NOT_FOUND.value(),
                         "USER_NOT_FOUND",
-                        ex.getMessage(),
-                        null
+                        ex.getMessage()
                 ));
     }
 
@@ -134,8 +127,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.UNAUTHORIZED.value(),
                         "INVALID_TOKEN",
-                        "Invalid or malformed token",
-                        null
+                        "Invalid or malformed token"
                 ));
     }
 
@@ -146,8 +138,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.BAD_REQUEST.value(),
                         "INVALID_ARGUMENT",
-                        ex.getMessage(),
-                        null
+                        ex.getMessage()
                 ));
     }
 
@@ -159,8 +150,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.BAD_REQUEST.value(),
                         "MALFORMED_REQUEST",
-                        "Invalid request format",
-                        null
+                        "Invalid request format"
                 ));
     }
 
@@ -171,8 +161,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.METHOD_NOT_ALLOWED.value(),
                         "METHOD_NOT_ALLOWED",
-                        "HTTP method not supported for this endpoint",
-                        null
+                        "HTTP method not supported for this endpoint"
                 ));
     }
 
@@ -183,8 +172,18 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.BAD_REQUEST.value(),
                         "MISSING_PARAMETER",
-                        "Required parameter '" + ex.getParameterName() + "' is missing",
-                        null
+                        "Required parameter '" + ex.getParameterName() + "' is missing"
+                ));
+    }
+
+    @ExceptionHandler(RegistrationFailedException.class)
+    public ResponseEntity<ErrorResponse> handleGenericException(RegistrationFailedException ex) {
+        log.error("Unexpected error occurred: {}", ex.getMessage(), ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new ErrorResponse(
+                        HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                        "INTERNAL_SERVER_ERROR",
+                        ex.getMessage()
                 ));
     }
 
@@ -195,8 +194,32 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(
                         HttpStatus.INTERNAL_SERVER_ERROR.value(),
                         "INTERNAL_SERVER_ERROR",
-                        "An unexpected error occurred",
-                        null
+                        "An unexpected error occurred"
                 ));
     }
+    @ExceptionHandler(feign.FeignException.class)
+    public ResponseEntity<ErrorResponse> handleFeignException(feign.FeignException ex) {
+        int status = ex.status();
+
+        if (status >= 400 && status < 500) {
+            return ResponseEntity.status(status)
+                    .body(new ErrorResponse(
+                            status,
+                            "REMOTE_CLIENT_ERROR",
+                            "A client error occurred in a dependency service."
+                    ));
+        } else if (status >= 500) {
+            log.error("Feign client 5xx error from remote service (status {}): {}", status, ex.getMessage(), ex);
+        }
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new ErrorResponse(
+                        HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                        "SERVICE_UNAVAILABLE",
+                        "A dependency service is unavailable or returned an error."
+                ));
+    }
+
+
+
 }

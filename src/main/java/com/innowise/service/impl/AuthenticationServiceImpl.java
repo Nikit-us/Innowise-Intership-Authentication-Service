@@ -2,14 +2,20 @@ package com.innowise.service.impl;
 
 import com.innowise.dto.request.LoginRequestDto;
 import com.innowise.dto.request.RefreshTokenRequestDto;
-import com.innowise.dto.request.UserRegistrationDto;
+import com.innowise.dto.request.RegistrationDto;
+import com.innowise.dto.request.UserCreateDto;
+import com.innowise.dto.request.UserCredentialDto;
 import com.innowise.dto.request.ValidateTokenRequestDto;
 import com.innowise.dto.response.LoginResponseDto;
 import com.innowise.dto.response.RefreshTokenResponseDto;
+import com.innowise.dto.response.UserResponseDto;
 import com.innowise.dto.response.ValidateTokenResponseDto;
 import com.innowise.exception.InvalidTokenException;
+import com.innowise.exception.RegistrationFailedException;
 import com.innowise.exception.TokenExpiredException;
 import com.innowise.exception.TokenRevokedException;
+import com.innowise.feing.UserServiceClient;
+import com.innowise.mapper.RegistrationMapper;
 import com.innowise.model.RefreshToken;
 import com.innowise.model.UserCredential;
 import com.innowise.service.AuthenticationService;
@@ -32,11 +38,33 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private final JwtService  jwtService;
     private final RefreshTokenService refreshTokenService;
     private final UserCredentialService  userCredentialService;
+    private final RegistrationMapper registrationMapper;
+    private final UserServiceClient  userServiceClient;
 
     @Override
     @Transactional
-    public void register(UserRegistrationDto userRegistrationDto) {
-        userCredentialService.saveUserCredential(userRegistrationDto);
+    public UserResponseDto register(RegistrationDto registrationDto) {
+        UserCreateDto userCreateDto = registrationMapper.toUserCreateDto(registrationDto);
+        UserResponseDto userResponseDto = createUser(userCreateDto);
+        saveUserCredential(registrationMapper.toUserCredentialDto(userResponseDto.id(), registrationDto));
+        return userResponseDto;
+    }
+
+    private UserResponseDto createUser(UserCreateDto userCreateDto) {
+        try {
+            return userServiceClient.createUser(userCreateDto);
+        } catch (RuntimeException e) {
+            throw new RegistrationFailedException("Registration Failed", e);
+        }
+    }
+
+    private void saveUserCredential(UserCredentialDto userCredentialDto) {
+        try {
+            userCredentialService.saveUserCredential(userCredentialDto);
+        } catch (RuntimeException e) {
+            userServiceClient.deleteUser(userCredentialDto.userId());
+            throw new RegistrationFailedException(e.getMessage());
+        }
     }
 
     @Override

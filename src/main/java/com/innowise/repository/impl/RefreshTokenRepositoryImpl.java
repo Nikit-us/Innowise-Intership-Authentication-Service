@@ -93,6 +93,11 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
         return count != null && count > 0;
     }
 
+    @Override
+    public void deleteAll() {
+        jdbcTemplate.update(SQL.DELETE_ALL);
+    }
+
     private static RefreshToken createRefreshTokenObject(ResultSet rs, int rowNum) throws SQLException {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setId(rs.getLong("id"));
@@ -113,5 +118,6 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
         static final String REVOKE_ALL_BY_USER_ID = "UPDATE refresh_tokens SET is_revoked = true WHERE user_id = ?";
         static final String DELETE_BY_USER_ID = "DELETE FROM refresh_tokens WHERE user_id = ?";
         static final String EXISTS_BY_TOKEN_HASH = "SELECT COUNT(*) FROM refresh_tokens WHERE token_hash = ?";
+        static final String DELETE_ALL = "DELETE FROM refresh_tokens";
     }
 }
