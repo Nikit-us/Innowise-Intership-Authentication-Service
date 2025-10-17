@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 @ActiveProfiles("test")
-class AuthenticationServiceImplIntegrationTest extends AbstractIntegrationTest {
+class AuthenticationServiceIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private AuthenticationService authenticationService;
