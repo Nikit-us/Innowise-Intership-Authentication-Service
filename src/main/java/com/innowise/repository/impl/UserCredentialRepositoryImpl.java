@@ -92,6 +92,11 @@ public class UserCredentialRepositoryImpl implements UserCredentialRepository {
         return count != null && count > 0;
     }
 
+    @Override
+    public void deleteAll() {
+        jdbcTemplate.update(SQL.DELETE_ALL);
+    }
+
     private static UserCredential createUserCredentialObject(ResultSet rs, int rowNum) throws SQLException {
         UserCredential userCredential = new UserCredential();
         userCredential.setId(rs.getLong("id"));
@@ -112,5 +117,6 @@ public class UserCredentialRepositoryImpl implements UserCredentialRepository {
         static final String UPDATE_IS_ACTIVE = "UPDATE user_credentials SET is_active = ? WHERE user_id = ?";
         static final String EXISTS_BY_LOGIN = "SELECT COUNT(*) FROM user_credentials WHERE login = ?";
         static final String EXISTS_BY_USER_ID = "SELECT COUNT(*) FROM user_credentials WHERE user_id = ?";
+        static final String DELETE_ALL = "DELETE FROM user_credentials";
     }
 }

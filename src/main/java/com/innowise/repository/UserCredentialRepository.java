@@ -15,4 +15,6 @@ public interface UserCredentialRepository {
 
     boolean existsByLogin(String login);
     boolean existsByUserId(Long userId);
+
+    void deleteAll();
 }
