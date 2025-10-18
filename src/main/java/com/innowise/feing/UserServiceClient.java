@@ -13,6 +13,6 @@ public interface UserServiceClient {
     @PostMapping
     UserResponseDto createUser(@RequestBody UserCreateDto userCreateDto);
 
-    @DeleteMapping("/internal/{id}")
+    @DeleteMapping("/{id}")
     void deleteUser(@PathVariable Long id);
 }

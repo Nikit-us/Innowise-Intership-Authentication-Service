@@ -23,6 +23,7 @@ public class JwtService {
     private static final String USER_ID_CLAIM = "userId";
     private static final String ACCESS_TOKEN_TYPE = "access_token";
     private static final String REFRESH_TOKEN_TYPE = "refresh_token";
+    private static final String SERVICE_TOKEN_TYPE = "service_token";
 
     @Value("${security.jwt.secret}")
     private String secretKey;
@@ -32,6 +33,9 @@ public class JwtService {
 
     @Value("${security.jwt.refresh_token_expiration}")
     private long refreshTokenExpirationTime;
+
+    @Value("${security.jwt.service_token_expiration}")
+    private long serviceTokenExpirationTime;
 
     private SecretKey getSigningKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
@@ -58,6 +62,30 @@ public class JwtService {
                 .expiration(new Date(System.currentTimeMillis() + expiryTime))
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
                 .compact();
+    }
+
+    public String generateServiceToken() {
+        Map<String, Object> claims = Map.of(
+                TOKEN_TYPE_CLAIM, SERVICE_TOKEN_TYPE,
+                "service", "auth-service");
+
+        return Jwts.builder()
+                .claims(claims)
+                .subject("auth-service")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + serviceTokenExpirationTime))
+                .signWith(getSigningKey(), Jwts.SIG.HS256)
+                .compact();
+    }
+
+    public boolean isValidServiceToken(String token) {
+        try {
+            String tokenType = extractTokenType(token);
+            return SERVICE_TOKEN_TYPE.equals(tokenType) && !isTokenExpired(token);
+        } catch (Exception e) {
+            log.warn("Service token validation failed: {}", e.getMessage());
+            return false;
+        }
     }
 
     public String extractLogin(String token) {

@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 public class AuthenticationServiceImpl implements AuthenticationService {
     private static final String ACCESS_TOKEN_TYPE = "access_token";
     private static final String REFRESH_TOKEN_TYPE = "refresh_token";
+    private static final String SERVICE_TOKEN_TYPE = "service_token";
 
     private final JwtService  jwtService;
     private final RefreshTokenService refreshTokenService;
@@ -102,13 +103,19 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     @Override
     public ValidateTokenResponseDto validateToken(ValidateTokenRequestDto request) {
         String token = request.token();
+        String tokenType = jwtService.extractTokenType(token);
+        boolean isValid;
+
+        if(SERVICE_TOKEN_TYPE.equals(tokenType)) {
+            isValid = jwtService.isValidServiceToken(token);
+            return new ValidateTokenResponseDto(isValid, null, tokenType);
+        }
+
         Long userId = jwtService.extractUserId(token);
         String login = jwtService.extractLogin(token);
-        String tokenType = jwtService.extractTokenType(token);
+
 
         UserCredential user = userCredentialService.findUserCredentialByLogin(login);
-
-        boolean isValid = false;
 
         if (ACCESS_TOKEN_TYPE.equals(tokenType)) {
             isValid = jwtService.isValidAccessToken(token, user);

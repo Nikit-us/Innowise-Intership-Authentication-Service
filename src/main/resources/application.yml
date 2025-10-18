@@ -18,6 +18,7 @@ security:
     secret: ${SECRET_KEY}
     access_token_expiration: ${ACCESS_EXP}
     refresh_token_expiration: ${REFRESH_EXP}
+    service_token_expiration: ${SERVICE_EXP}
 user:
   service:
     url: ${USER_SERVICE_URL}
