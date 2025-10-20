@@ -2,10 +2,11 @@ package com.innowise.controller;
 
 import com.innowise.dto.request.LoginRequestDto;
 import com.innowise.dto.request.RefreshTokenRequestDto;
-import com.innowise.dto.request.UserRegistrationDto;
+import com.innowise.dto.request.RegistrationDto;
 import com.innowise.dto.request.ValidateTokenRequestDto;
 import com.innowise.dto.response.LoginResponseDto;
 import com.innowise.dto.response.RefreshTokenResponseDto;
+import com.innowise.dto.response.UserResponseDto;
 import com.innowise.dto.response.ValidateTokenResponseDto;
 import com.innowise.service.AuthenticationService;
 import lombok.RequiredArgsConstructor;
@@ -23,9 +24,8 @@ public class AuthenticationController {
     private final AuthenticationService authenticationService;
 
     @PostMapping("/register")
-    public ResponseEntity<Void> registerUser(@RequestBody @Validated UserRegistrationDto dto) {
-        authenticationService.register(dto);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<UserResponseDto> registerUser(@RequestBody @Validated RegistrationDto dto) {
+        return ResponseEntity.ok(authenticationService.register(dto));
     }
 
     @PostMapping("/login")
