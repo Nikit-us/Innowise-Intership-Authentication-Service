@@ -3,12 +3,22 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: authentication-service:latest
-    container_name: authentication-service-app
+    image: auth-service:latest
+    container_name: auth-service-app
     ports:
-      - "8081:8080"
-    env_file:
-      - .env
+      - "${APPLICATION_PORT}:${APPLICATION_PORT}"
+    environment:
+      - APPLICATION_PORT=${APPLICATION_PORT}
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_NAME=${DB_NAME}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - SECRET_KEY=${SECRET_KEY}
+      - ACCESS_EXP=${ACCESS_EXP}
+      - REFRESH_EXP=${REFRESH_EXP}
+      - SERVICE_EXP=${SERVICE_EXP}
+      - USER_SERVICE_URL=${USER_SERVICE_URL}
     depends_on:
       postgres:
         condition: service_healthy
@@ -16,30 +26,28 @@ services:
       - app-network
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1" ]
+      test: [ "CMD-SHELL", "curl -f http://localhost:${APPLICATION_PORT}/actuator/health || exit 1" ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 30s
 
   postgres:
-    image: postgres
+    image: postgres:16-alpine
     container_name: auth-service-db
+    ports:
+      - "${DB_PUBLIC_PORT}:5432"
     environment:
       - POSTGRES_DB=${DB_NAME}
       - POSTGRES_USER=${DB_USERNAME}
       - POSTGRES_PASSWORD=${DB_PASSWORD}
-      - PGDATA=/var/lib/postgresql/data/pgdata
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    ports:
-      - "5433:5432"
     networks:
       - app-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME}" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -52,4 +60,5 @@ volumes:
 networks:
   app-network:
     driver: bridge
-    name: user-service-network
+    name: services-network
+    external: true
