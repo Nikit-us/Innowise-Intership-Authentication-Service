@@ -6,3 +6,10 @@ security:
     access_token_expiration: 36000000
     refresh_token_expiration: 252000000
     service_token_expiration: 252000000
+loki:
+  endpoint: http://localhost:3100
+
+management:
+  otlp:
+    tracing:
+      endpoint: http://localhost:4317
