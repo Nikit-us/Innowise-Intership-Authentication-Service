@@ -26,8 +26,8 @@ management:
   otlp:
     tracing:
       endpoint: ${OTLP_ENDPOINT}
-loki:
-  endpoint: ${LOKI_ENDPOINT}
+log:
+  home: ${LOG_HOME}
 
 security:
   jwt:

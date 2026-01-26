@@ -35,8 +35,8 @@
         <spring-cloud.version>2025.0.0</spring-cloud.version>
         <wiremock-testcontainers-module.version>1.0-alpha-13</wiremock-testcontainers-module.version>
         <wiremock.version>3.13.1</wiremock.version>
-        <loki.appender.version>1.4.1</loki.appender.version>
         <testcontainers.version>1.21.4</testcontainers.version>
+        <logstash.version>9.0</logstash.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -159,11 +159,6 @@
             <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>com.github.loki4j</groupId>
-            <artifactId>loki-logback-appender</artifactId>
-            <version>${loki.appender.version}</version>
-        </dependency>
-        <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-otel</artifactId>
         </dependency>
@@ -178,6 +173,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+            <version>${logstash.version}</version>
+            <scope>compile</scope>
         </dependency>
     </dependencies>
     <build>
