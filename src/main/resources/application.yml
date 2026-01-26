@@ -13,15 +13,22 @@ spring:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
     enabled: true
 management:
-  health:
-    livenessstate:
-      enabled: true
-    readinessstate:
-      enabled: true
-  endpoint:
-    health:
-      probes:
-        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: "health, prometheus, info"
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTLP_ENDPOINT}
+log:
+  home: ${LOG_HOME}
+
 security:
   jwt:
     secret: ${SECRET_KEY}
